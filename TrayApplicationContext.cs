@@ -9,7 +9,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly CancellationTokenSource _shutdown = new();
     private readonly NotifyIcon _weeklyIcon = new();
     private readonly ContextMenuStrip _menu = new();
-    private readonly ToolStripMenuItem _startupItem = new("Start with Windows");
+    private readonly ToolStripMenuItem _startupItem = new("开机自启");
+    private readonly EdgePanel edge = new();
     private readonly UsagePopup _popup = new();
     private readonly System.Windows.Forms.Timer _pollTimer = new() { Interval = 300_000 };
     private UsageSnapshot _snapshot = UsageSnapshot.Initial();
@@ -21,8 +22,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     /// </summary>
     internal TrayApplicationContext()
     {
-        ToolStripMenuItem refreshItem = new("Refresh");
-        ToolStripMenuItem exitItem = new("Exit");
+        ToolStripMenuItem refreshItem = new("刷新额度");
+        ToolStripMenuItem exitItem = new("退出");
         refreshItem.Click += async (_, _) => await RefreshAsync();
         exitItem.Click += (_, _) => ExitThread();
         _startupItem.CheckOnClick = true;
@@ -41,6 +42,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         };
 
         ApplySnapshot(_snapshot);
+        edge.ContextMenuStrip = _menu;
+        edge.Show();
         _pollTimer.Tick += async (_, _) => await RefreshAsync();
         _pollTimer.Start();
         _ = RefreshAsync();
@@ -138,6 +141,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     /// <param name="snapshot">The normalized snapshot to display.</param>
     private void ApplySnapshot(UsageSnapshot snapshot)
     {
+        edge.SetData(snapshot);
         double? weeklyLeft = UsagePopup.CalculateWeeklyLeft(snapshot.Weekly, DateTimeOffset.Now);
         Icon weekly = TrayIconRenderer.Render(snapshot.Weekly, weeklyLeft);
         Icon? oldWeekly = _weeklyRenderedIcon;
@@ -204,6 +208,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _shutdown.Cancel();
         _weeklyIcon.Visible = false;
         _pollTimer.Dispose();
+        edge.Dispose();
         _popup.Dispose();
         _weeklyIcon.Dispose();
         _menu.Dispose();
