@@ -9,13 +9,36 @@ internal sealed class EdgePanel:Form {
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
     void Fit(){
-        int w=(int)Math.Round((expanded?142:26)*DeviceDpi/96.0),h=(int)Math.Round(112*DeviceDpi/96.0);
+        int w=(int)Math.Round((expanded?165:44)*DeviceDpi/96.0),h=(int)Math.Round(134*DeviceDpi/96.0);
         if(Width!=w||Height!=h){
             SetWindowPos(Handle,IntPtr.Zero,0,0,w,h,22);
             Shape();Snap(Location);Invalidate();
         }
     }
+    internal event Action? ResetDue;
+    DateTimeOffset? requested;
+    internal static (string Text,bool Urgent) Countdown(TimeSpan? left,bool detail){
+        if(left is not TimeSpan t)return ("--",false);
+        if(t<=TimeSpan.Zero)return ("待更新",false);
+        int seconds=(int)Math.Ceiling(t.TotalSeconds);
+        if(seconds<=600)
+            return (detail?$"{seconds/60} 分 {seconds%60:00} 秒后重置":$"{seconds/60:00}:{seconds%60:00}",true);
+        int minutes=(seconds+59)/60;
+        return (detail?$"{minutes/60} 小时 {minutes%60:00} 分后重置":$"{minutes/60}h{minutes%60:00}",false);
+    }
+    internal void TickCountdown(DateTimeOffset now){
+        if(data.FiveHour.ResetsAt is not DateTimeOffset reset)return;
+        Invalidate();
+        if(reset<=now && requested!=reset){
+            requested=reset;
+            ResetDue?.Invoke();
+        }
+    }
     internal EdgePanel(){
+        System.Windows.Forms.Timer clock=new(){Interval=1000};
+        clock.Tick+=(_,_)=>TickCountdown(DateTimeOffset.UtcNow);
+        clock.Start();
+        Disposed+=(_,_)=>clock.Dispose();
         Text="Codex · 剩余额度";
         FormBorderStyle=FormBorderStyle.None;
         ShowInTaskbar=false; TopMost=true; DoubleBuffered=true;
@@ -25,7 +48,7 @@ internal sealed class EdgePanel:Form {
         Cursor=Cursors.SizeAll;
         Resize+=(_,_)=>Shape();
         MinimumSize=new Size(1,1);
-        Size=new Size(26,112);
+        Size=new Size(44,134);
         Shown+=(_,_)=>BeginInvoke(Fit);
         DpiChanged+=(_,_)=>BeginInvoke(Fit);
         var r=Screen.PrimaryScreen!.WorkingArea;
@@ -69,7 +92,7 @@ internal sealed class EdgePanel:Form {
     internal void SetData(UsageSnapshot s){data=s;Invalidate();}
     protected override void OnPaint(PaintEventArgs e){
         var g=e.Graphics;
-        g.ScaleTransform(Width/(expanded?142f:26f),Height/112f);
+        g.ScaleTransform(Width/(expanded?165f:44f),Height/134f);
         g.SmoothingMode=SmoothingMode.AntiAlias;
         g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         using var font=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel);
@@ -86,19 +109,24 @@ internal sealed class EdgePanel:Form {
             float f=Math.Clamp(n??0,0,100)/100f;
             if(n<=20)c=Color.Salmon;
             if(!expanded){
-                int x=8+i*10;
+                int x=15+i*14;
                 Line(track,x,100,0,-88,4);
                 if(f>0)Line(c,x,100,0,-88*f,4);
                 if(n==null)Line(Color.Gray,x,55,0,2,4);
                 return;
             }
-            int y=13+i*46;
+            int y=13+i*66;
             g.DrawString(i==0?"5H":"7D",label,muted,12,y+3);
-            g.DrawString(n.HasValue?$"{n}%":"--",font,Brushes.White,130,y,end);
-            Line(track,15,y+28,112,0,3);
-            if(f>0)Line(c,15,y+28,112*f,0,3);
+            g.DrawString(n.HasValue?$"{n}%":"--",font,Brushes.White,151,y,end);
+            Line(track,15,y+28,135,0,3);
+            if(f>0)Line(c,15,y+28,135*f,0,3);
         }
         Draw(0,data.FiveHour,Color.FromArgb(97,224,188));
         Draw(1,data.Weekly,Color.FromArgb(175,167,255));
+        var (text,urgent)=Countdown(data.FiveHour.ResetsAt-DateTimeOffset.UtcNow,expanded);
+        using var brush=new SolidBrush(urgent?Color.FromArgb(255,191,117):Color.FromArgb(97,224,188));
+        using var timerFont=new Font("Microsoft YaHei UI",expanded?11:11.5f,FontStyle.Bold,GraphicsUnit.Pixel);
+        using var center=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
+        g.DrawString(text,timerFont,brush,expanded?82:22,expanded?58:116,center);
     }
 }

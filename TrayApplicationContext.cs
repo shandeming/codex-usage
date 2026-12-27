@@ -43,6 +43,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         ApplySnapshot(_snapshot);
         edge.ContextMenuStrip = _menu;
+        edge.ResetDue += async () => await RefreshAsync();
         edge.Show();
         _pollTimer.Tick += async (_, _) => await RefreshAsync();
         _pollTimer.Start();

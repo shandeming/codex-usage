@@ -63,6 +63,21 @@ internal static class SelfTests
             TestPlotHistorySelection(now);
             TestUsagePrediction(now);
             TestHistoryCsv(now);
+            Check(EdgePanel.Countdown(null,false).Text=="--","Missing reset time");
+            Check(EdgePanel.Countdown(TimeSpan.FromMinutes(139),false).Text=="2h19","Hours");
+            Check(EdgePanel.Countdown(TimeSpan.FromSeconds(600),false)==("10:00",true),"Threshold");
+            Check(EdgePanel.Countdown(TimeSpan.FromSeconds(0.1),false).Text=="00:01","Last second");
+            Check(EdgePanel.Countdown(TimeSpan.Zero,false).Text=="待更新","Expired");
+            using(var panel=new EdgePanel()){
+                int count=0;
+                panel.ResetDue+=()=>count++;
+                panel.SetData(UsageSnapshot.Initial() with {FiveHour=new LimitReading(LimitState.Available,64,now)});
+                panel.TickCountdown(now.AddSeconds(-1));
+                Check(count==0,"Early refresh");
+                panel.TickCountdown(now);
+                panel.TickCountdown(now.AddSeconds(1));
+                Check(count==1,"Refresh once at reset");
+            }
             TestPopupReopen();
 
             using (CancellationTokenSource timeout = new(TimeSpan.FromMilliseconds(20)))
