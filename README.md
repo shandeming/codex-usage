@@ -1,296 +1,96 @@
 # Codex Usage Tray
 
-![Codex Usage Tray showing 55% of the weekly allowance remaining](codex-usage-tray.png)
+一款常驻 Windows 屏幕边缘的 Codex 额度监视器。两条竖线分别显示 **5 小时和每周的剩余额度**。把鼠标移上去就能看到具体百分比，移开后自动收起。
 
-A small Windows tray utility that displays the percentage of your Codex weekly allowance remaining.
+| 贴边显示 | 鼠标悬停 |
+| :---: | :---: |
+| ![收起时，左侧绿线表示 5 小时剩余额度，右侧紫线表示每周剩余额度](docs/images/compact.png) | ![悬停后展开，5 小时剩余 64%，每周剩余 94%](docs/images/hover.png) |
 
-The tray shows only the number. For example, `56` means **56% of the 7-day allowance remains**. Left-click the number for detailed 5-hour and weekly usage, reset countdowns, refresh status, and errors.
+以上为实际运行截图。进度条越长，剩余额度越多。图中的 64% 和 94% 是截图时的读数。
 
-## Features
+## 功能与操作
 
-- One readable, background-free tray number: green while `Left` is non-negative, red when it is negative, and gray when unavailable.
-- Detailed popup with 5-hour and weekly progress bars.
-- A compact plot of the remaining percentage saved on every refresh in magenta, plus a black current-time marker, a solid black `100/7%` daily pacing line, colour-coded `Left`, and an always-visible dashed prediction toward `0%`.
-- Graph buttons to copy the chart as PNG data or download retained time-series data as CSV.
-- Automatic refresh every five minutes and manual refresh from the tray menu.
-- Warning notification once per reset cycle when either allowance reaches 20% remaining.
-- Optional per-user **Start with Windows** registration.
-- No API key, access token, or ChatGPT password stored by this application.
-- No third-party application dependencies or NuGet packages.
+| 操作 | 效果 |
+| --- | --- |
+| 查看侧标 | 左侧绿色为 5 小时额度，右侧紫色为每周额度。任一额度剩余不超过 20% 时，对应进度条变红。 |
+| 悬停 | 展开查看 5H 和 7D 的百分比。收起时宽度为 26 个逻辑像素，随 Windows 显示缩放调整。 |
+| 按住左键拖动 | 松开后自动吸附到最近的左右屏幕边缘。窗口保持置顶，下次启动时恢复位置。 |
+| 右键单击侧标或托盘图标 | 选择「刷新额度」「开机自启」或「退出」。默认每 5 分钟自动刷新一次。 |
+| 左键单击托盘数字 | 查看两个周期的额度、重置倒计时、刷新状态和每周用量趋势。托盘数字本身只显示每周剩余百分比。 |
 
-![Codex Usage Tray popup showing weekly allowance details](codex-usage-popup.png)
+额度较低时，程序会在每个重置周期内为相应额度提醒一次。详情面板的历史曲线支持复制为 PNG，也可以将记录导出为 CSV。曲线预测仅供参考。
 
-## Requirements
+## 安装
 
-- Windows 10 or Windows 11, x64.
-- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) to run the compiled application.
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to compile it yourself.
-- The OpenAI Codex CLI installed and available as `codex` on `PATH`.
-- Codex CLI signed in with ChatGPT on the same Windows account that runs this utility.
-- Internet access for Codex to read current account limits.
+本分支支持 **Windows x64**，从源码构建，无需管理员权限安装本工具。以下命令在 PowerShell 中执行。
 
-## Install and sign in to Codex
+### 1. 准备环境
 
-If `codex --version` already works and `codex login status` says you are signed in with ChatGPT, skip this section.
-
-Install the Codex CLI with npm:
+- 安装 [Git for Windows](https://git-scm.com/download/win) 和 [.NET 9 SDK（Windows x64）](https://dotnet.microsoft.com/download/dotnet/9.0)。编译需要 SDK，仅安装运行时不够。
+- 如果还没有 Codex CLI，先安装 [Node.js](https://nodejs.org/)，再执行以下命令。已有 CLI 且已使用 ChatGPT 账号登录的用户可跳过此步。
 
 ```powershell
-npm install --global @openai/codex
-codex --version
+npm.cmd install --global @openai/codex
+codex login
 ```
 
-Sign in using the browser-based ChatGPT flow:
+重新打开终端，确认环境。登录状态应显示使用 ChatGPT 账号登录。仅使用 API 密钥时可能无法获取订阅额度。
 
 ```powershell
-codex login
+git --version
+dotnet --list-sdks
+codex --version
 codex login status
 ```
 
-If PowerShell blocks the generated `codex.ps1` script because of its execution policy, use the Windows command shim instead:
+### 2. 编译并启动
+
+在准备存放源码的目录中运行以下命令。程序会安装到当前用户的本地应用目录，源码目录和安装目录相互独立。
 
 ```powershell
-codex.cmd login
-codex.cmd login status
+git clone https://github.com/shandeming/codex-usage.git
+Set-Location codex-usage
+$installDir = Join-Path $env:LOCALAPPDATA 'Programs\CodexUsageTray'
+dotnet publish .\CodexUsageTray.csproj -c Release -r win-x64 --self-contained false -o $installDir
+if ($LASTEXITCODE -ne 0) { throw '发布失败，请检查上方的构建日志。' }
+Start-Process (Join-Path $installDir 'CodexUsageTray.exe')
 ```
 
-Choose **Sign in with ChatGPT**. This is important: ChatGPT authentication provides subscription access and the corresponding Codex allowance windows. API-key authentication uses OpenAI Platform usage-based billing and may not provide the 5-hour or weekly subscription limits this utility displays. See the official [Codex authentication documentation](https://learn.chatgpt.com/docs/auth).
+首次启动后，屏幕右侧会出现双线侧标。等待首次刷新完成，再将鼠标移到侧标上确认读数。右键勾选「开机自启」即可在当前用户登录 Windows 时启动。
 
-## How authentication works
+如果把程序复制到另一台电脑，请复制整个发布目录，并在目标电脑安装 .NET 9 **桌面运行时**（x64）和 Codex CLI，再登录自己的账号。
 
-Codex Usage Tray does not ask for, read, copy, or persist an OpenAI API key.
+## 数据与隐私
 
-On each refresh, it:
+程序通过本机 `codex app-server --stdio` 查询通用 Codex 额度，登录与凭据刷新由 CLI 管理。程序不直接读取 `auth.json`，也不显示具体模型的独立额度或另购点数。
 
-1. Starts `codex app-server --stdio` as a hidden child process.
-2. Initializes the local JSONL app-server protocol.
-3. Requests `account/rateLimits/read`.
-4. Reads the general `codex` rate-limit bucket.
-5. Terminates the child process.
+本地数据保存在 `%LOCALAPPDATA%\CodexUsageTray` 下。
 
-The Codex CLI loads and refreshes its own saved login. By default, Codex state is under `%USERPROFILE%\.codex`; if `CODEX_HOME` is set, Codex uses that directory instead. The tray utility never opens `auth.json` itself and never writes authentication data.
+| 文件 | 内容 |
+| --- | --- |
+| `edge.txt` | 侧标停靠位置 |
+| `alerts.json` | 防止重复提醒的重置时间记录 |
+| `usage-history.json` | 最近 7 天的采样时间和每周剩余百分比 |
 
-The app-server call only reads account-limit state. It does not send a model prompt or intentionally consume model usage.
+开机自启使用当前用户注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `CodexUsageTray` 项。移动安装目录后，请在新位置启动程序并重新勾选自启。
 
-`codex app-server` is currently an experimental Codex interface. A future Codex CLI update could change its protocol. If usage suddenly stops loading after a CLI update, see [Troubleshooting](#troubleshooting).
+## 常见问题
 
-## Compile
-
-Open PowerShell in the repository directory:
+- **侧标显示灰点或展开后显示 `--`**。左键单击托盘数字查看错误信息。运行 `codex login status` 检查登录状态，必要时重新执行 `codex login`，然后右键刷新。若只缺一个周期，可能是服务未返回该周期的数据。
+- **找不到 Codex**。在命令提示符运行 `where.exe codex`，确认 CLI 已加入 PATH。修改环境变量后退出并重新启动工具。如果设置了 `CODEX_HOME`，确认工具与终端使用相同的配置目录。
+- **看不到托盘数字**。检查任务栏的隐藏图标区域。若侧标位置异常，退出工具后删除 `edge.txt`，再启动即可恢复默认位置。
+- **CLI 更新后刷新失败**。本工具依赖实验性的 app-server 协议。可在源码目录运行以下自检，其中包含一次真实额度查询，需要联网并登录。
 
 ```powershell
-cd C:\path\to\codex-usage
-dotnet restore
-dotnet build --configuration Release
+dotnet run -c Release -- --self-test
 ```
 
-The framework-dependent x64 build is written to:
+## 更新与卸载
 
-```text
-bin\Release\net10.0-windows\win-x64\
-```
+**更新**时先右键退出程序，在源码目录执行 `git pull --ff-only`，再重新执行安装步骤中从 `$installDir =` 开始的命令。程序不会自动更新。
 
-The executable is:
+**卸载**时先取消「开机自启」，再选择「退出」，删除 `%LOCALAPPDATA%\Programs\CodexUsageTray`。如果也要清除位置和历史记录，可另行删除 `%LOCALAPPDATA%\CodexUsageTray`。
 
-```text
-bin\Release\net10.0-windows\win-x64\CodexUsageTray.exe
-```
+## 来源与许可
 
-Keep these files together when copying the application:
-
-- `CodexUsageTray.exe`
-- `CodexUsageTray.dll`
-- `CodexUsageTray.deps.json`
-- `CodexUsageTray.runtimeconfig.json`
-
-The `.pdb` file is useful for debugging but is not required to run the application.
-
-## Run tests
-
-The package-free self-test covers response parsing, window classification, percentage clamping, weekly pacing calculations, malformed responses, timeouts, alert persistence, startup registration, single-instance behavior, popup reuse, and one live Codex usage read:
-
-```powershell
-dotnet run --configuration Release --no-build -- --self-test
-```
-
-A passing run prints:
-
-```text
-Self-tests passed.
-```
-
-Because the final test is live, it requires Codex to be installed, signed in, and able to reach OpenAI.
-
-Check formatting separately:
-
-```powershell
-dotnet format --verify-no-changes
-```
-
-## Install the tray application
-
-There is no installer. Copy the complete Release output to a stable directory, then run the executable. For example:
-
-```powershell
-$installDirectory = "$env:LOCALAPPDATA\Programs\CodexUsageTray"
-New-Item -ItemType Directory -Force -Path $installDirectory
-Copy-Item ".\bin\Release\net10.0-windows\win-x64\*" $installDirectory -Force
-Start-Process "$installDirectory\CodexUsageTray.exe"
-```
-
-Do not enable **Start with Windows** until the executable is in its final location. The startup entry records the current absolute executable path.
-
-## Use
-
-After launch, look in the Windows notification area on the primary taskbar. Windows may initially place a new icon in the overflow menu behind the `^` arrow.
-
-- The large number is the weekly percentage remaining; `%` is intentionally omitted.
-- Hover over it for the exact weekly tooltip.
-- Left-click it to open the detailed popup.
-- Right-click it for:
-  - **Refresh** - fetch current limits immediately.
-  - **Start with Windows** - toggle per-user automatic startup.
-  - **Exit** - close the utility.
-
-The popup shows both recognized windows:
-
-- `300` minutes is treated as the 5-hour window.
-- `10080` minutes is treated as the 7-day window.
-- Remaining percentage is calculated as `100 - usedPercent` and clamped to `0..100`.
-- **Per day used** is consumed percentage divided by elapsed fractional days.
-- **Per day left** is remaining percentage divided by fractional days until reset.
-- **End of day** is the target at the next whole-day boundary: `(whole days left / 7) × 100`. For example, with 5 days 11 hours until reset, the target in 11 hours is `71.4%`.
-- **Left** is the current remaining percentage minus the end-of-day target. A negative value means usage is already past that target.
-
-OpenAI may omit a window for a particular plan or at a particular time. When that happens, the popup displays `N/A`; the app never substitutes an old session value. The tray number represents only the weekly window and displays `--` when current weekly data is unavailable.
-
-## Start with Windows
-
-Right-click the tray number and select **Start with Windows**. The application writes a single per-user value named `CodexUsageTray` under:
-
-```text
-HKCU\Software\Microsoft\Windows\CurrentVersion\Run
-```
-
-No administrator rights are required. Clear the menu item before moving or deleting the executable. If the application was moved while startup was enabled, run it from the new location and toggle the setting off and on again.
-
-## Local data
-
-The utility stores only alert-deduplication timestamps in:
-
-```text
-%LOCALAPPDATA%\CodexUsageTray\alerts.json
-```
-
-This prevents the 20% warning from repeating after each refresh during the same reset cycle. It contains no credentials or usage history.
-
-Successful weekly refreshes are retained for seven days in:
-
-```text
-%LOCALAPPDATA%\CodexUsageTray\usage-history.json
-```
-
-The popup plots samples from the current weekly reset cycle, anchored at `100%` when the cycle began. Use **All data** to toggle the graph to every saved sample instead. Without a measurable decline, the prediction defaults to reaching `0%` at reset. The history file contains only timestamps and remaining percentages.
-
-## Troubleshooting
-
-### The tray shows `--`
-
-1. Confirm the CLI is installed:
-
-   ```powershell
-   codex.cmd --version
-   ```
-
-2. Confirm ChatGPT authentication:
-
-   ```powershell
-   codex.cmd login status
-   ```
-
-3. If signed out, run:
-
-   ```powershell
-   codex.cmd login
-   ```
-
-4. Right-click the tray number and select **Refresh**.
-5. Left-click the tray number to read the full error message.
-
-### Codex is installed but cannot be found
-
-Open a new terminal after installing Codex so the updated `PATH` is loaded. Verify that this works:
-
-```powershell
-where.exe codex
-codex.cmd --version
-```
-
-The tray application launches Codex through `cmd.exe`, so a working `codex.cmd` on `PATH` is sufficient even when PowerShell blocks `codex.ps1`.
-
-### The app says authentication is required
-
-Sign in using ChatGPT rather than an OpenAI Platform API key:
-
-```powershell
-codex.cmd logout
-codex.cmd login
-codex.cmd login status
-```
-
-Then use **Refresh**. If `CODEX_HOME` is configured, make sure the tray application inherits the same environment variable and therefore sees the same Codex login.
-
-### The weekly number is available but 5-hour is `N/A`
-
-This is expected when OpenAI returns only the weekly window. The application cannot derive an accurate current 5-hour value from the weekly value and deliberately avoids stale local-session data.
-
-### The icon is missing
-
-- Check the notification overflow menu behind the taskbar `^` arrow.
-- Use Windows taskbar settings to keep Codex Usage Tray visible.
-- Notification-area icons appear on the primary taskbar; secondary monitors may not show them.
-- Starting a second copy does nothing because the application enforces a single running instance.
-
-### Usage stopped loading after a Codex update
-
-Check that Codex still works and is authenticated:
-
-```powershell
-codex.cmd --version
-codex.cmd login status
-```
-
-Update the CLI if necessary:
-
-```powershell
-npm install --global @openai/codex@latest
-```
-
-If Codex works but this utility reports an unsupported response, the experimental app-server protocol may have changed and the reader will need updating.
-
-## Uninstall
-
-1. Right-click the tray number and clear **Start with Windows**.
-2. Select **Exit**.
-3. Delete the directory where you copied the Release output.
-4. Optionally delete `%LOCALAPPDATA%\CodexUsageTray` to remove alert state.
-
-The application does not install services, drivers, scheduled tasks, or machine-wide registry values.
-
-## Project structure
-
-- `CodexRateLimitReader.cs` - starts Codex, speaks the JSONL app-server protocol, and normalizes rate-limit windows.
-- `TrayApplicationContext.cs` - tray lifecycle, refresh scheduling, menu, alerts, and startup behavior.
-- `TrayIconRenderer.cs` - renders the transparent weekly number icon.
-- `UsagePopup.cs` - detailed 5-hour and weekly popup.
-- `AlertStateStore.cs` - persists once-per-cycle alert state.
-- `StartupRegistration.cs` - manages the per-user Windows startup value.
-- `SelfTests.cs` - package-free deterministic tests and live smoke test.
-
-## Known limitations
-
-- Windows x64 only.
-- Requires the Codex CLI and its experimental app-server protocol.
-- Shows only the general Codex bucket; model-specific buckets and purchased credits are intentionally ignored.
-- No installer or automatic updater.
-- The tray itself displays only weekly remaining usage; detailed 5-hour data remains in the popup.
+本项目基于 [Tooblippe/codex-usage](https://github.com/Tooblippe/codex-usage) 开发。本分支新增双线贴边侧标、悬停面板和位置记忆，将托盘菜单改为中文，并将目标框架调整为 .NET 9。项目采用 [MIT 许可证](LICENSE)。
